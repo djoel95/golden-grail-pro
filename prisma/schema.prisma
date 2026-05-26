@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum PlayerRole {
+  CALLER
+  DPS
+  HEALER
+  SUPPORT
+  TANK
+  GA
+  OTHER
+}
+
+enum ActivityPaymentStatus {
+  PENDING
+  PARTIAL
+  PAID
+}
+
+model Player {
+  id           String    @id @default(cuid())
+  nick         String    @unique
+  role         PlayerRole @default(OTHER)
+  cofreGroup   String?
+  penaltyLevel String?
+  active       Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  participations ActivityParticipant[]
+  lootedActivities Activity[] @relation("ActivityLooter")
+  penalties      Penalty[]
+}
+
+model Penalty {
+  id          String   @id @default(cuid())
+  playerId    String
+  level       String
+  amount      BigInt
+  penaltyDate DateTime @default(now())
+  notes       String?
+  paid        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Restrict)
+
+  @@index([playerId, penaltyDate])
+  @@index([paid])
+}
+
+model Activity {
+  id              String   @id @default(cuid())
+  legacyId        Int?     @unique
+  activityDate    DateTime?
+  lootSilverTotal BigInt   @default(0)
+  lootItemsTotal  BigInt   @default(0)
+  playersCountMeta Int?
+  scoutExtra      Int      @default(0)
+  paymentStatus   ActivityPaymentStatus @default(PENDING)
+  notes           String?
+  looterPlayerId  String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  participants ActivityParticipant[]
+  looter       Player? @relation("ActivityLooter", fields: [looterPlayerId], references: [id], onDelete: SetNull)
+
+  @@index([activityDate])
+  @@index([looterPlayerId])
+}
+
+model ActivityParticipant {
+  id                 String   @id @default(cuid())
+  activityId         String
+  playerId           String
+
+  attended           Boolean  @default(true)
+  includedInLootSplit Boolean @default(true)
+
+  payoutSilver       BigInt   @default(0)
+  payoutItems        BigInt   @default(0)
+
+  silverPaid         Boolean  @default(false)
+  itemsPaid          Boolean  @default(false)
+
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  activity Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  player   Player   @relation(fields: [playerId], references: [id], onDelete: Restrict)
+
+  @@unique([activityId, playerId])
+  @@index([playerId, silverPaid, itemsPaid])
+}
+
+model AdminTax {
+  key       String   @id
+  label     String
+  rate      Decimal  @db.Decimal(5, 4)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Fila única: id = "main"
+model GuildTreasury {
+  id           String   @id @default("main")
+  premiosSpent BigInt   @default(0)
+  notes        String?
+  updatedAt    DateTime @updatedAt
+}
+
